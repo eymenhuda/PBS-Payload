@@ -121,6 +121,8 @@ int main(int argc, char **argv);
 /* Session bookkeeping for the structured report (session_report.h). */
 static int session_started;
 static int session_ended;
+/* 1 when the previous PBS session died without a clean exit. */
+static int session_previous_unclean;
 static int session_report_fd = -1;
 static unsigned session_attempt;
 static int session_first_code;
@@ -159,6 +161,8 @@ static void session_begin(const char *arguments, int controller_enabled,
   pbs_session_info info;
   memset(&info, 0, sizeof info);
   pbs_session_previous(PBS_SESSION_STATE, &info.previous);
+  session_previous_unclean = info.previous.kind == PBS_PREVIOUS_CRASHED ||
+                             info.previous.kind == PBS_PREVIOUS_UNCLEAN;
   /* Bounded files: this session's report replaces the oldest of five. */
   pbs_session_rotate(PBS_DATA_DIR, "inject", ".txt", PBS_SESSION_REPORTS_KEPT);
   struct stat controller_log;
@@ -445,7 +449,10 @@ static void pbs_audio_drain(FILE *f, pbs_inject_t *ctx, pbs_audio_t *audio, unsi
 }
 
 static int capture_stream(FILE *f, pbs_inject_t *ctx, uint64_t handle, int seconds, int port, int width, int height, unsigned capture_feature, int audio_mode) {
-  if (seconds < 0 || seconds > 60) return -1;
+  if (seconds < 0 || seconds > 60) {
+    fprintf(f, "capture_stream: invalid seconds=%d\n", seconds);
+    return -1;
+  }
   int serving = seconds == 0 || stress_live;
   int recover = 0;
   intptr_t start = pbs_resolve_in(ctx->pid, "libSceAvcap2.sprx", "sceAvcap2Start");
@@ -454,11 +461,23 @@ static int capture_stream(FILE *f, pbs_inject_t *ctx, uint64_t handle, int secon
   intptr_t alloc = pbs_resolve_in(ctx->pid, "libSceLibcInternal.sprx", "malloc");
   intptr_t release = pbs_resolve_in(ctx->pid, "libSceLibcInternal.sprx", "free");
   intptr_t request_key = pbs_resolve_in(ctx->pid, "libSceAvcap2.sprx", "sceAvcap2RequestKeyFrame");
-  if (!start || !stop || !read || !alloc || !release) return -1;
+  if (!start || !stop || !read || !alloc || !release) {
+    fprintf(f, "capture_stream: missing exports start=%lx stop=%lx read=%lx alloc=%lx release=%lx\n",
+            (unsigned long)start, (unsigned long)stop, (unsigned long)read,
+            (unsigned long)alloc, (unsigned long)release);
+    return -1;
+  }
   long buffer = capture_call_fast(ctx, alloc, (uint64_t[6]){0x200000, 0, 0, 0, 0, 0});
-  if (buffer <= 0) return -1;
+  if (buffer <= 0) {
+    fprintf(f, "capture_stream: remote malloc(0x200000) -> %s (uncertain=%d asserted=%d)\n",
+            fmt_rc(buffer), capture_call_uncertain, ctx->asserted);
+    return -1;
+  }
   unsigned char *frame = malloc(0x200000);
-  if (!frame) goto capture_free;
+  if (!frame) {
+    fprintf(f, "capture_stream: local frame malloc failed\n");
+    goto capture_free;
+  }
   /* The raw elementary stream is a diagnostic for timed captures. Live
    * serving publishes frames over HTTP and must not depend on this file: a
    * read-only or locked h264.stream used to stop the stream before it began. */
@@ -519,7 +538,8 @@ static int capture_stream(FILE *f, pbs_inject_t *ctx, uint64_t handle, int secon
               /* Capture recovery/profile changes keep this payload instance alive. */
               if (first_start) {
                 notify("PBS - Made By Seregonwar\n"
-                       "Thanks to: stonedmodder, zer0day, nexgen999, NSTG, and ONE Jailbreak for testing");
+                       "Thanks to: stonedmodder, zer0day, nexgen999, NSTG, and ONE Jailbreak for testing\n"
+                       "Contributor: Ascending");
                 char ready_message[160];
                 if (bound_port && bound_port != port)
                   snprintf(ready_message, sizeof ready_message,
@@ -1165,6 +1185,17 @@ avopen_retry:;
       }
       long ar = call(&ctx, fn_set, (uint64_t[6]){grant_feature, (uint64_t)callback, 0, 0, 0, 0});
       fprintf(f, "SetCallback(%u) -> %s\n", grant_feature, fmt_rc(ar));
+      if (ar != LONG_MIN && pbs_ps5_callback_already_registered(ar) &&
+          session_previous_unclean && !ctx.asserted) {
+        /* The previous PBS run died without ClearCallback, so the stale
+         * registration is PBS's own. Clear it and register ours. */
+        long cr = call(&ctx, fn_clear, (uint64_t[6]){grant_feature, 0, 0, 0, 0, 0});
+        fprintf(f, "ClearCallback(%u) stale -> %s\n", grant_feature, fmt_rc(cr));
+        if (cr != LONG_MIN && (int32_t)(uint32_t)cr >= 0 && !ctx.asserted) {
+          ar = call(&ctx, fn_set, (uint64_t[6]){grant_feature, (uint64_t)callback, 0, 0, 0, 0});
+          fprintf(f, "SetCallback(%u) retry -> %s\n", grant_feature, fmt_rc(ar));
+        }
+      }
       if (ar != LONG_MIN && pbs_ps5_callback_already_registered(ar))
         session_problem(f, PBS_PROBLEM_NOTE, "resource", (int)ar,
                         "feature %u already has a callback (previous PBS run or a system service)",

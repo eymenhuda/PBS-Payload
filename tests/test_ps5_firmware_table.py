@@ -118,7 +118,7 @@ class LedgerTests(unittest.TestCase):
     def test_cli_check_list_and_markdown(self):
         base = [sys.executable, str(TOOLS / "ps5_firmware_table.py")]
         checked = subprocess.run(base + ["--check"], check=True, capture_output=True, text=True)
-        self.assertIn("27 profiles", checked.stdout)
+        self.assertIn("28 profiles", checked.stdout)
         self.assertIn("3 refused releases", checked.stdout)
 
         listing = subprocess.run(base + ["--list"], check=True, capture_output=True, text=True)

@@ -5,6 +5,27 @@ numeric version; a release tag may add a suffix (`v0.2.0-beta.1`).
 
 ## Unreleased
 
+### PS5 14.23: exact capture profile, stale resource callback recovery
+
+- Added `payload/src/platform/ps5/offset/1423.c` for firmware `0x14230000`
+  (14.23) and registered it as an exact-only profile. The geometry is carried
+  from 13.60 (request `0x2e8`, kind `0x1a8`, constructor `0x6f8d8`); no 14.23
+  dump has been disassembled yet. On hardware the profile opened and streamed:
+  `SetCallback(12)` -> 0, `OpenVideo` -> 0, `Start` -> 0, Annex B SPS/PPS
+  headers, `H.264 HTTP :7520`, 1080p 60 fps frames. The runtime resolves
+  `sceAvcap2OpenVideo` at RVA `0x350` (profile `0x360`) and finds no native
+  request template (`template-found=0`), so the firmware-constructor request is
+  built. Other 14.xx builds stay refused.
+- When `SetCallback` returns `0x819b0007` (feature already has a callback) and
+  the previous PBS session ended uncleanly, PBS now calls `ClearCallback` and
+  retries `SetCallback` once, so the next run owns its callback instead of
+  borrowing the registration left by the dead run. Clean previous sessions
+  still borrow a callback they did not register.
+- `capture_stream()` now logs each early failure (invalid `seconds`, missing
+  Avcap2/libc exports, failed remote `malloc(0x200000)`, failed local frame
+  buffer) instead of returning silently, so a "capture unavailable" report names
+  the failing step.
+
 ### PS4 14.02: kernel writes were silent no-ops, PT_ATTACH failed with EPERM
 
 - `PT_ATTACH` on 14.02 returned `EPERM` even though every gate site logged

@@ -23,7 +23,7 @@ int main(void) {
     {0x10010000,0x2b8}, {0x10600006,0x2b8}, {0x11200005,0x2e0},
     {0x11400005,0x2e0}, {0x11600005,0x2e0}, {0x12000043,0x2e0},
     {0x12700001,0x2e0}, {0x13000040,0x2e0}, {0x13420000,0x2e8},
-    {0x13600007,0x2e8}
+    {0x13600007,0x2e8}, {0x14230000,0x2e8}
   };
   for (unsigned i = 0; i < sizeof exact / sizeof exact[0]; ++i)
     check(exact[i][0],exact[i][0],exact[i][1]);
@@ -63,6 +63,11 @@ int main(void) {
   check(0x13200006,0x13200006,0x2e0);
   check(0x13200000,0,0);
   check(0x13200001,0,0);
+  /* 14.23 is exact-only: its geometry is carried from 13.60 and only build
+   * 0x14230000 was validated on hardware, so other 14.xx builds are refused. */
+  check(0x14230001,0,0);
+  check(0x14200000,0,0);
+  check(0x14100000,0,0);
   /* 11.20 is exact-only as well: the 2026-10-29 dump measured build 0x11200005
    * (request 0x2e0, constructor 0x56888, not the 11.40 0x56fc8), so another
    * 11.20 build must be refused instead of borrowing that geometry. */
@@ -85,6 +90,7 @@ int main(void) {
   check(0x11000000,0,0);
   check(0x13000000,0,0);
   check(0x14000000,0,0);
+  check(0x14220000,0,0);
   check(0xffffffff,0,0);
   /* 4.00 uses measured geometry and code RVAs normalized to the runtime base.
    * The known prefix displacement does not change any request field. */

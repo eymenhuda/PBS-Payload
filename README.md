@@ -13,7 +13,7 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-informational?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-PS5%20%7C%20PS4-blueviolet?style=flat-square)](#-supported-firmware)
 [![Version](https://img.shields.io/badge/version-0.4.0-blue?style=flat-square)](VERSION)
-[![Firmware](https://img.shields.io/badge/PS5%20profiles-27%20measured-brightgreen?style=flat-square)](docs/PS5_FIRMWARE_OFFSETS.txt)
+[![Firmware](https://img.shields.io/badge/PS5%20profiles-28%20measured-brightgreen?style=flat-square)](docs/PS5_FIRMWARE_OFFSETS.txt)
 [![Downloads](https://img.shields.io/github/downloads/seregonwar/PBS-Payload/total?style=flat-square&color=brightgreen)](https://github.com/seregonwar/PBS-Payload/releases)
 
 <br/>
@@ -71,7 +71,7 @@ Design rules
 | **Transport** | H.264 over HTTP (`/frames` for the viewer, plain Annex B `/video.h264` for go2rtc, VLC, ffmpeg and OBS), RTP packetization, capture restart and discontinuity handling |
 | **Viewer** | Built-in browser UI: live stats, resolution switching, forced keyframe, recording, download |
 | **Recording** | Writes an H.264 file on the console, served back from `/recordings/` |
-| **Firmware** | 27 measured PS5 profiles plus audited family ranges; PS4 runtime layout discovery |
+| **Firmware** | 28 measured PS5 profiles plus audited family ranges; PS4 runtime layout discovery |
 | **Diagnostics** | Offset, dependency and module dump payloads that produce the next firmware profile |
 | **Reliability** | Port fallback (ten candidates), RTP backlog resync with keyframe request, periodic keyframe refresh |
 
@@ -116,8 +116,9 @@ Each row was disassembled from a dump of that firmware: the request geometry fro
 | 13.20 | `0x13200006` | `0x2e0` | `0x1a0` |
 | 13.42 | `0x13420000` | `0x2e8` | `0x1a8` |
 | 13.60 | `0x13600007` | `0x2e8` | `0x1a8` |
+| 14.23 | `0x14230000` | `0x2e8` | `0x1a8` |
 
-Eleven of them are **exact-only** (3.20, 4.00, 4.51, 5.00, 5.10, 5.50, 9.60, 11.00, 11.20, 13.00, 13.20): another
+Twelve of them are **exact-only** (3.20, 4.00, 4.51, 5.00, 5.10, 5.50, 9.60, 11.00, 11.20, 13.00, 13.20, 14.23): another
 build revision of the same release is refused instead of being served with a
 geometry it was never measured on.
 
