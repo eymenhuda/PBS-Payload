@@ -309,6 +309,15 @@
       "reason": "no dump; beyond the last audited family (13.40-13.60)",
       "candidates": ["1360"],
       "missing": ["libSceAvcap2.sprx.prefix.bin", "SceRemotePlay eboot.bin.prefix.bin"]
+    },
+    {
+      "release": "14.23",
+      "firmware": "0x14230000",
+      "profile": "1423",
+      "status": "exact",
+      "expected": {"request_size": "0x2e8", "kind_offset": "0x1a8", "native_size_store_rva": "0x6f8d8"},
+      "source": "hardware run on fw 0x14230000 (2026-12-22); no dump yet",
+      "notes": "Geometry carried from 13.60 (request 0x2e8, kind 0x1a8, constructor 0x6f8d8); opened and streamed 1080p60 H.264 on hardware fw 0x14230000. No 14.23 dump has been disassembled yet; exact-only, so another 14.23 build is refused"
     }
   ],
   "ranges": [
