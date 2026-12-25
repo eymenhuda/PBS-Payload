@@ -1,0 +1,57 @@
+name: Build PBS Payload PS5 (14.42 SDK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, feat/sdk-1442 ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang-18 lld-18 llvm-18 nasm yasm unzip xz-utils curl \
+            python3 python3-pyelftools ca-certificates
+
+      - name: Build PS5 Payload SDK (14.42 support) from source
+        env:
+          SDK_REPO: https://github.com/ps5-payload-dev/sdk.git
+          SDK_COMMIT: dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+        run: |
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
+          git clone "$SDK_REPO" "$RUNNER_TEMP/sdk-src"
+          git -C "$RUNNER_TEMP/sdk-src" checkout "$SDK_COMMIT"
+          test "$(git -C "$RUNNER_TEMP/sdk-src" rev-parse HEAD)" = "$SDK_COMMIT"
+          sudo mkdir -p /opt/ps5-payload-sdk
+          sudo chown "$USER:$USER" /opt/ps5-payload-sdk
+          make -C "$RUNNER_TEMP/sdk-src" DESTDIR=/opt/ps5-payload-sdk -j"$(nproc)" install
+          test -f /opt/ps5-payload-sdk/toolchain/prospero.mk
+          echo "PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
+
+      - name: Build PBS Payload PS5
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/llvm-18/bin:/opt/ps5-payload-sdk/bin:$PATH"
+          export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
+          bash payload/build.sh ps5 stream
+          ls -l payload/build/ps5/pbs.elf
+          file payload/build/ps5/pbs.elf || true
+          sha256sum payload/build/ps5/pbs.elf
+
+      - name: Upload PBS payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: pbs-ps5-1442
+          path: payload/build/ps5/pbs.elf
+          if-no-files-found: error
+          retention-days: 30
